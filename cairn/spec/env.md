@@ -6,7 +6,7 @@ status: current
 
 # Env
 
-The blocking env module of an application's catalogue, answering io-env's `EnvGet` on std. A coroutine reads no environment of its own: one needing a variable (the system's proxy, an XDG path) asks it, and the env module answers. An application, or a test, overrides the module to answer from its configuration.
+The blocking env module of an application's catalogue, answering io-env's `Env` group (`EnvGet`, `EnvHostnameGet`, `EnvPidGet`) on std. A coroutine reads no environment of its own: one needing a variable (the system's proxy, an XDG path), the host's name or the process's id (a Maildir file name) asks it, and the env module answers. An application, or a test, overrides the module to answer from its configuration.
 
 ### Requirement: The environment read for coroutines
 
@@ -22,9 +22,18 @@ The blocking env module of an application's catalogue, answering io-env's `EnvGe
 - WHEN a coroutine run on a catalogue holding `io_env_std` asks it
 - THEN it gets `EnvGetError::NotUnicode`, told from an unset variable
 
+### Requirement: The host's identity read for coroutines
+
+`EnvHostStd` SHALL answer `EnvHostnameGet` with `gethostname().into_string().unwrap_or_default()`, the system's host name or an empty one when it is not valid Unicode, so Maildir file names stay what io-maildir wrote before the request, and `EnvPidGet` with `std::process::id()`, both read at each request. `EnvHostStd::hostname` and `EnvHostStd::pid` SHALL stay public, as `get`.
+
+#### Scenario: The name and the id through the catalogue
+- GIVEN a coroutine run on a catalogue holding `io_env_std`
+- WHEN it asks `EnvHostnameGet` and `EnvPidGet`
+- THEN it gets the system's host name, non-empty on a machine having one, and `std::process::id()`
+
 ### Requirement: A catalogue module
 
-The crate root SHALL export `Module<'a>`, naming `EnvHostStd`, and `Slot`, naming io-env's `EnvSlot`, so a catalogue reads `env: io_env_std;`, the module built from nothing. The crate SHALL have no cargo feature.
+The crate root SHALL export `Module<'a>`, naming `EnvHostStd`, and `Slot`, naming io-env's `EnvSlot`, so a catalogue reads `env: io_env_std;`, the module built from nothing and serving io-env's `Env` group. The crate SHALL have no cargo feature.
 
 #### Scenario: A catalogue line
 - GIVEN an `app!` naming `env: io_env_std;`

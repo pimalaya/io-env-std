@@ -2,12 +2,14 @@
 //!
 //! `io_env_std` as the env module of a catalogue: the process's variables,
 //! an unset one answered `None`, one that is not valid Unicode failing
-//! while the run goes on, a catalogue built from any configuration, and
-//! lines following their `#[cfg]`.
+//! while the run goes on, the host's name and the process's id, a
+//! catalogue built from any configuration, and lines following their
+//! `#[cfg]`.
 
-use std::env;
+use std::{env, process};
 
-use io_env::EnvAsk;
+use io_env::{EnvAsk, EnvOutput, EnvYield};
+use io_env_std::EnvHostStd;
 use io_free::{app, run::Run};
 
 app! {
@@ -18,7 +20,7 @@ app! {
 /// on, the notifications always off, their path naming no module, as a
 /// feature's crate left out of a build.
 mod gated {
-    use io_env::EnvGetError;
+    use io_env::{EnvGetError, EnvOutput, EnvYield};
     use io_free::app;
 
     app! {
@@ -41,11 +43,13 @@ mod gated {
         } = modules;
 
         let ask = match ask {
-            AppYield::env(name) => name.len(),
+            AppYield::env(EnvYield::Get(name)) => name.len(),
+            AppYield::env(_) => 0,
         };
 
         let output = match output {
-            AppOutput::env(value) => value?.map_or(0, |value| value.len()),
+            AppOutput::env(EnvOutput::Get(value)) => value?.map_or(0, |value| value.len()),
+            AppOutput::env(_) => 0,
         };
 
         Ok(ask + output)
@@ -61,6 +65,46 @@ fn a_variable_reads_as_the_process_has_it() {
 
     assert_eq!(path, Ok(env::var("PATH").ok()));
     assert_eq!(unset, Ok(None));
+}
+
+/// The host's name is the system's, as io-maildir read it before the
+/// request (`gethostname`, empty when not Unicode), and on Linux the
+/// kernel's; the process's id is this test's.
+#[test]
+fn the_name_and_the_pid_read_as_the_system_has_them() {
+    let host = EnvHostStd;
+    let hostname = host.hostname();
+
+    assert!(!hostname.is_empty());
+    assert_eq!(
+        hostname,
+        gethostname::gethostname().into_string().unwrap_or_default()
+    );
+    assert_eq!(host.pid(), process::id());
+
+    #[cfg(target_os = "linux")]
+    {
+        let kernel = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap();
+        assert_eq!(hostname, kernel.trim_end());
+    }
+}
+
+/// A coroutine asks the name and the id through the catalogue, as it asks
+/// a variable.
+#[test]
+fn a_coroutine_reads_the_name_and_the_pid_through_the_module() {
+    let mut app = App::new(&());
+
+    let (hostname, pid, path) = app.run(|io| async move {
+        let hostname = io.env_hostname_get().await;
+        let pid = io.env_pid_get().await;
+        let path = io.env_get("PATH".into()).await;
+        (hostname, pid, path)
+    });
+
+    assert_eq!(hostname, EnvHostStd.hostname());
+    assert_eq!(pid, process::id());
+    assert_eq!(path, Ok(env::var("PATH").ok()));
 }
 
 /// A catalogue whose modules all build from nothing builds from any
@@ -94,8 +138,8 @@ fn a_catalogue_line_follows_its_cfg() {
     let path = app.run(|io| io.env_get("PATH".into()));
     assert_eq!(path, Ok(env::var("PATH").ok()));
 
-    let ask = gated::AppYield::env(String::from("HOME"));
-    let output = gated::AppOutput::env(Ok(Some(String::from("/root"))));
+    let ask = gated::AppYield::env(EnvYield::Get(String::from("HOME")));
+    let output = gated::AppOutput::env(EnvOutput::Get(Ok(Some(String::from("/root")))));
     assert_eq!(gated::left(app.modules, ask, output), Ok(9));
 }
 

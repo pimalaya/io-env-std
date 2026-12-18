@@ -2,7 +2,7 @@
 
 Blocking std host of the io-env requests
 
-The env module of an [io-free](https://github.com/pimalaya/io-free) application's catalogue, answering the [io-env](https://github.com/pimalaya/io-env) request on std with the process's environment. An application names it in its `app!` and runs every protocol's coroutines on the `App` it gets; a host of another runtime reads the environment through it.
+The env module of an [io-free](https://github.com/pimalaya/io-free) application's catalogue, answering the [io-env](https://github.com/pimalaya/io-env) requests on std with the process's environment, the host's name and the process's id. An application names it in its `app!` and runs every protocol's coroutines on the `App` it gets; a host of another runtime reads the environment through it.
 
 ```rust
 use io_env::{EnvAsk, EnvGet};
@@ -39,7 +39,8 @@ fn main() {
 
 - **The process's environment**: `EnvGet` answers the variable as the process has it.
 - **Unset or not Unicode**: an unset variable is `Ok(None)`, one that is not valid Unicode `EnvGetError::NotUnicode`, never mistaken for each other.
-- **No runtime**: reading a variable blocks on nothing, so a host of any runtime reads it through `EnvHostStd::get`.
+- **Host identity**: `EnvHostnameGet` answers the system's host name (`gethostname`, empty when not valid Unicode), `EnvPidGet` the process's id (`std::process::id`).
+- **No runtime**: reading a variable blocks on nothing, so a host of any runtime reads it through `EnvHostStd::get`, `hostname` and `pid`.
 - **Swappable**: the module fills the env slot of your `app!`, so your own module or a test's, answering from a configuration, takes its place in a line.
 
 ## Usage
