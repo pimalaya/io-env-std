@@ -31,6 +31,7 @@ dependencies = [
 [[package]]
 name = "io-env"
 version = "0.1.0"
+source = "git+https://github.com/pimalaya/io-env?branch=master#7c166916fed133177a35e763cd3a644a63431d4b"
 dependencies = [
  "io-free",
 ]
