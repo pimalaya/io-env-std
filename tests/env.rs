@@ -39,6 +39,7 @@ mod gated {
     ) -> Result<usize, EnvGetError> {
         let AppModules {
             env: _,
+            events: _,
             lifetime: _,
         } = modules;
 
