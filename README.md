@@ -39,8 +39,9 @@ fn main() {
 
 - **The process's environment**: `EnvGet` answers the variable as the process has it.
 - **Unset or not Unicode**: an unset variable is `Ok(None)`, one that is not valid Unicode `EnvGetError::NotUnicode`, never mistaken for each other.
+- **Home directory**: `EnvHomeGet` answers the one `HOME` names (`USERPROFILE` on Windows), else the system's for the user.
 - **Host identity**: `EnvHostnameGet` answers the system's host name (`gethostname`, empty when not valid Unicode), `EnvPidGet` the process's id (`std::process::id`).
-- **No runtime**: reading a variable blocks on nothing, so a host of any runtime reads it through `EnvHostStd::get`, `hostname` and `pid`.
+- **No runtime**: reading a variable blocks on nothing, so a host of any runtime reads it through `EnvHostStd::get`, `home`, `hostname` and `pid`.
 - **Swappable**: the module fills the env slot of your `app!`, so your own module or a test's, answering from a configuration, takes its place in a line.
 
 ## Usage

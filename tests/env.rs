@@ -2,9 +2,9 @@
 //!
 //! `io_env_std` as the env module of a catalogue: the process's variables,
 //! an unset one answered `None`, one that is not valid Unicode failing
-//! while the run goes on, the host's name and the process's id, a
-//! catalogue built from any configuration, and lines following their
-//! `#[cfg]`.
+//! while the run goes on, the user's home directory, the host's name and
+//! the process's id, a catalogue built from any configuration, and lines
+//! following their `#[cfg]`.
 
 use std::{env, process};
 
@@ -142,6 +142,43 @@ fn a_catalogue_line_follows_its_cfg() {
     let ask = gated::AppYield::env(EnvYield::Get(String::from("HOME")));
     let output = gated::AppOutput::env(EnvOutput::Get(Ok(Some(String::from("/root")))));
     assert_eq!(gated::left(app.modules, ask, output), Ok(9));
+}
+
+/// The home directory is the variable's, else, that one unset, the one the
+/// system holds for the user, and never an empty one. The test runs again
+/// in a child process for each.
+#[cfg(unix)]
+#[test]
+fn the_home_is_the_variable_s_else_the_system_s() {
+    use std::process::Command;
+
+    const TEST: &str = "the_home_is_the_variable_s_else_the_system_s";
+    const CHILD: &str = "IO_ENV_STD_HOME_CHILD";
+
+    if env::var_os(CHILD).is_none() {
+        for home in [Some("/home/alice"), Some(""), None] {
+            let mut child = Command::new(env::current_exe().unwrap());
+            child.args([TEST, "--exact"]).env(CHILD, "");
+            child
+                .env_remove("HOME")
+                .envs(home.map(|home| ("HOME", home)));
+
+            let output = child.output().unwrap();
+            let shown = String::from_utf8_lossy(&output.stdout);
+            assert!(output.status.success(), "HOME {home:?}:\n{shown}");
+        }
+
+        return;
+    }
+
+    let mut app = App::new(&());
+    let home = app.run(|io| io.env_home_get()).unwrap();
+
+    match env::var("HOME").as_deref() {
+        Ok("") => assert_ne!(home.as_deref(), Some("")),
+        Ok(named) => assert_eq!(home.as_deref(), Some(named)),
+        Err(_) => assert!(home.unwrap().starts_with('/')),
+    }
 }
 
 /// Set, to a value that is not UTF-8, in the child process the test runs

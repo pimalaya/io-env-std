@@ -6,7 +6,7 @@ status: current
 
 # Env
 
-The blocking env module of an application's catalogue, answering io-env's `Env` group (`EnvGet`, `EnvHostnameGet`, `EnvPidGet`) on std. A coroutine reads no environment of its own: one needing a variable (the system's proxy, an XDG path), the host's name or the process's id (a Maildir file name) asks it, and the env module answers. An application, or a test, overrides the module to answer from its configuration.
+The blocking env module of an application's catalogue, answering io-env's `Env` group (`EnvGet`, `EnvHomeGet`, `EnvHostnameGet`, `EnvPidGet`) on std. A coroutine reads no environment of its own: one needing a variable (the system's proxy, an XDG path), the host's name or the process's id (a Maildir file name) asks it, and the env module answers. An application, or a test, overrides the module to answer from its configuration.
 
 ### Requirement: The environment read for coroutines
 
@@ -21,6 +21,15 @@ The blocking env module of an application's catalogue, answering io-env's `Env` 
 - GIVEN a variable the process has set to bytes that are not UTF-8
 - WHEN a coroutine run on a catalogue holding `io_env_std` asks it
 - THEN it gets `EnvGetError::NotUnicode`, told from an unset variable
+
+### Requirement: The home directory read for coroutines
+
+`EnvHostStd` SHALL answer `EnvHomeGet` with `std::env::home_dir()`: the variable naming it (`HOME`, `USERPROFILE` on Windows), else, that one unset, the directory the system holds for the user. It SHALL never answer an empty one: `Ok(None)` when there is none, and `EnvGetError::NotUnicode` when it is not valid Unicode. `EnvHostStd::home` SHALL stay public, as `get`.
+
+#### Scenario: No HOME
+- GIVEN a process whose environment holds no `HOME`
+- WHEN a coroutine run on a catalogue holding `io_env_std` asks `EnvHomeGet`
+- THEN it gets the home directory of the user's entry in the password database
 
 ### Requirement: The host's identity read for coroutines
 

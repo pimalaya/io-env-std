@@ -14,3 +14,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Paths `io_free_hosts::env::std` become `io_env_std`: the crate root exports `Module<'a>` and `Slot` (`io_env::EnvSlot`), so a catalogue reads `env: io_env_std;`. The crate has no cargo feature.
 
 - Added the host's identity: `EnvHostStd::hostname` answers io-env's `EnvHostnameGet` with `gethostname`, empty when not valid Unicode, and `EnvHostStd::pid` answers `EnvPidGet` with `std::process::id`. The module now serves io-env's `Env` group instead of `EnvGet` alone, so its catalogue's `AppYield::env` holds an `EnvYield`.
+
+- Added `EnvHostStd::home`, answering io-env's `EnvHomeGet` with `std::env::home_dir`: `HOME` (`USERPROFILE` on Windows), else, that one unset, the directory the system holds for the user, never an empty one.
